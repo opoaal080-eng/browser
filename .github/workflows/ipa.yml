@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build for iPhone
@@ -35,13 +35,13 @@ jobs:
           plutil -lint "$app/Info.plist"
           test "$(plutil -extract CFBundleExecutable raw "$app/Info.plist")" = Luma
           test -x "$app/Luma"
-          lipo -verify_arch arm64 "$app/Luma"
+          lipo "$app/Luma" -verify_arch arm64
           test -s "$app/Assets.car"
           test -s "$app/PrivacyInfo.xcprivacy"
           zip -qry Luma.ipa Payload
           unzip -tq Luma.ipa
           shasum -a 256 Luma.ipa | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Luma-unsigned
           path: Luma.ipa
