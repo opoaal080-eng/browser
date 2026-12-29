@@ -1,0 +1,49 @@
+name: Build Luma IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Luma/**'
+      - 'Luma.xcodeproj/**'
+      - '.github/workflows/ipa.yml'
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build for iPhone
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Luma.xcodeproj -target Luma \
+            -configuration Release -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/products" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - name: Verify and package unsigned IPA
+        run: |
+          set -euo pipefail
+          mkdir -p Payload
+          ditto "$RUNNER_TEMP/products/Luma.app" Payload/Luma.app
+          app=Payload/Luma.app
+          plutil -lint "$app/Info.plist"
+          test "$(plutil -extract CFBundleExecutable raw "$app/Info.plist")" = Luma
+          test -x "$app/Luma"
+          lipo -verify_arch arm64 "$app/Luma"
+          test -s "$app/Assets.car"
+          test -s "$app/PrivacyInfo.xcprivacy"
+          zip -qry Luma.ipa Payload
+          unzip -tq Luma.ipa
+          shasum -a 256 Luma.ipa | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luma-unsigned
+          path: Luma.ipa
+          if-no-files-found: error
+          compression-level: 0
