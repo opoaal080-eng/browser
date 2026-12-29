@@ -1,16 +1,36 @@
 import SwiftUI
 import WebKit
 
+enum Look: String, CaseIterable {
+    case dusk = "Сумерки", sunrise = "Рассвет", automatic = "Как на iPhone"
+    var scheme: ColorScheme? {
+        switch self {
+        case .dusk: return .dark
+        case .sunrise: return .light
+        case .automatic: return nil
+        }
+    }
+}
+
+extension Color {
+    static let midnight = Color(red: 0.045, green: 0.065, blue: 0.13)
+    static let dawn = Color(red: 0.91, green: 0.95, blue: 1)
+    static let lilac = Color(red: 0.73, green: 0.63, blue: 1)
+    static let glacier = Color(red: 0.41, green: 0.83, blue: 1)
+    static let cobalt = Color(red: 0.18, green: 0.35, blue: 0.92)
+}
+
 @main
 struct LumaApp: App {
     @StateObject private var browser = Browser()
+    @AppStorage("look") private var look = Look.dusk
     var body: some Scene {
         WindowGroup {
             Chrome(page: browser.current)
                 .id(ObjectIdentifier(browser.current))
                 .environmentObject(browser)
-                .preferredColorScheme(browser.isPrivate ? .dark : .light)
-                .tint(browser.isPrivate ? .indigo : .blue)
+                .preferredColorScheme(browser.isPrivate ? .dark : look.scheme)
+                .tint(browser.isPrivate ? Color.lilac : Color.accentColor)
         }
     }
 }
@@ -38,7 +58,9 @@ struct Chrome: View {
     @State private var initial = ""
     @Environment(\.scenePhase) private var phase
 
-    private var accent: Color { browser.isPrivate ? Color.indigo : Color(red: 0.19, green: 0.38, blue: 0.96) }
+    @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { scheme == .dark }
+    private var accent: Color { browser.isPrivate ? .lilac : dark ? .glacier : .cobalt }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,10 +88,12 @@ struct Chrome: View {
             }
             if !find || page.home { toolbar }
         }
-        .background(page.home ? (browser.isPrivate ? Color(red: 0.08, green: 0.09, blue: 0.16) : Color(red: 0.91, green: 0.95, blue: 1)) : Color(uiColor: .secondarySystemBackground))
+        .background(page.home ? (dark ? Color.midnight : .dawn) : Color(uiColor: .secondarySystemBackground))
         .sheet(item: $panel) { selected in
             Library(panel: selected, initial: initial)
                 .presentationDragIndicator(.visible)
+                .presentationCornerRadius(32)
+                .presentationBackground(.regularMaterial)
         }
         .confirmationDialog("Закрыть все приватные вкладки?", isPresented: $confirmExit, titleVisibility: .visible) {
             Button("Закрыть и выйти", role: .destructive) { browser.switchMode() }
@@ -102,7 +126,8 @@ struct Chrome: View {
             Button(action: page.refresh) {
                 Image(systemName: page.loading ? "xmark" : "arrow.clockwise").frame(width: 44, height: 44)
             }.accessibilityLabel(page.loading ? "Остановить" : "Обновить")
-        }.foregroundStyle(.primary).background(.background, in: Capsule())
+        }.foregroundStyle(.primary).background(.thinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.primary.opacity(0.10)))
             .padding(.horizontal, 16).padding(.top, 8)
     }
 
@@ -137,8 +162,10 @@ struct Chrome: View {
                 .disabled(page.home ? page.url == nil : !page.forward || page.failure != nil).accessibilityLabel("Вперёд")
             Spacer()
             Button { browser.add() } label: {
-                Image(systemName: "plus").foregroundStyle(.white).font(.system(size: 23, weight: .medium))
-                    .frame(width: 46, height: 46).background(accent, in: Circle())
+                Image(systemName: "plus").foregroundStyle(dark ? Color.midnight : .white).font(.system(size: 23, weight: .semibold))
+                    .frame(width: 46, height: 46)
+                    .background(LinearGradient(colors: [dark ? .white : .blue, accent], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                    .shadow(color: accent.opacity(0.32), radius: 10, y: 3)
             }.accessibilityLabel("Новая вкладка")
             Spacer()
             Button { panel = .tabs } label: {
@@ -153,8 +180,14 @@ struct Chrome: View {
         }
         .font(.system(size: 21, weight: .medium)).buttonStyle(.plain)
         .padding(.horizontal, 13).padding(.vertical, page.home ? 9 : 3)
-        .background(page.home ? Color(uiColor: .systemBackground).opacity(0.93) : .clear, in: Capsule())
-        .shadow(color: .blue.opacity(page.home ? 0.11 : 0), radius: 16, y: 7)
+        .background {
+            if page.home {
+                Capsule().fill(.ultraThinMaterial)
+                    .overlay(Capsule().stroke(.white.opacity(dark ? 0.16 : 0.8)))
+                    .shadow(color: .black.opacity(dark ? 0.28 : 0.09), radius: 18, y: 8)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: browser.tabs.count)
         .padding(.horizontal, page.home ? 20 : 10).padding(.vertical, 7)
     }
 

@@ -5,6 +5,7 @@ struct Library: View {
     @EnvironmentObject var browser: Browser
     @Environment(\.dismiss) private var dismiss
     @AppStorage("engine") private var engine = Engine.google
+    @AppStorage("look") private var look = Look.dusk
     let panel: Panel
     let initial: String
     @State private var input = ""
@@ -26,6 +27,7 @@ struct Library: View {
                 case .bookmarks: links($browser.bookmarks)
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(panel.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,6 +99,13 @@ struct Library: View {
     }
 
     @ViewBuilder private var settings: some View {
+        if !browser.isPrivate {
+            Section("Оформление") {
+                Picker("Тема", selection: $look) {
+                    ForEach(Look.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+        }
         Section {
             Picker("Поисковик", selection: $engine) {
                 ForEach(Engine.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -124,10 +133,14 @@ struct Library: View {
                     if let i = browser.tabs.firstIndex(of: page) { browser.index = i }
                 } label: {
                     HStack {
-                        Image(systemName: page === browser.current ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: page.home ? "house.fill" : "globe")
+                            .font(.title3)
+                            .frame(width: 40, height: 40)
+                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
                         Text(page.home ? "Luma" : page.item?.title ?? "Загрузка…")
                             .lineLimit(2).foregroundStyle(.primary)
                         Spacer()
+                        if page === browser.current { Image(systemName: "checkmark.circle.fill") }
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.borderless)
                 Button("Закрыть", systemImage: "xmark") { browser.close(page) }
